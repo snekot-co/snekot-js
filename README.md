@@ -30,14 +30,16 @@ Use a private key (`sk_…`) on a server. Keys are made in the app under Setup; 
 `experiment` asks which variant of an A/B test a person gets:
 
 ```ts
-const variant = await events.experiment({ experiment: 'pricing-page', variants: ['control', 'annual-first'], user_id: 'user-123' });
+const variant = await events.experiment('pricing-page', ['control', 'annual-first'], { user_id: 'user-123' });
 ```
 
 `flag` asks whether a [feature flag](https://snekot.co/docs/flags) is on for a person. A key with no flag answers `false`:
 
 ```ts
-const on = await events.flag({ flag: 'new-checkout', user_id: 'user-123' });
+const on = await events.flag('new-checkout', { user_id: 'user-123' });
 ```
+
+Before 0.5.0 both took one object: `experiment({ experiment, variants, user_id })` and `flag({ flag, user_id })`. That still works.
 
 ### Behaviour
 

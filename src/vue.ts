@@ -3,17 +3,8 @@
  * It needs nothing from Vue but the `install` convention.
  */
 import { DEFAULT_ENDPOINT, type GroupOptions, type IdentifyOptions, type Properties, type TrackOptions } from './index.js';
+import { send } from './browser.js';
 
-type Queue = unknown[][] | { push: (args: unknown[]) => void };
-type Browser = { snekot?: (...args: unknown[]) => void; snekotq?: Queue };
-
-function send(...args: unknown[]) {
-  if (typeof window === 'undefined') return;
-  const browser = window as unknown as Browser;
-  browser.snekotq = browser.snekotq || [];
-  browser.snekot = browser.snekot || ((...queued: unknown[]) => (browser.snekotq as unknown[][]).push(queued));
-  browser.snekot(...args);
-}
 
 export const setUserId = (userId: string | null) => send('setUserId', userId);
 export const clearUserId = () => send('clearUserId');

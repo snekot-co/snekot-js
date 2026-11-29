@@ -7,25 +7,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { DEFAULT_ENDPOINT, type GroupOptions, type IdentifyOptions, type Properties, type TrackOptions } from './index.js';
-
-type Command = 'setConfig' | 'setDebug' | 'setUserId' | 'clearUserId' | 'track' | 'identify' | 'group' | 'experiment' | 'flag' | 'subscribe' | 'remember' | 'trackPageView';
-
-declare global {
-  interface Window {
-    snekot?: (command: Command, ...args: unknown[]) => void;
-    snekotq?: { push: (args: unknown[]) => void } | unknown[][];
-  }
-}
+import { send } from './browser.js';
 
 const SCRIPT_ID = 'events-script';
-
-/** Calls made before the script has loaded wait in `window.snekotq` and run in order when it arrives. */
-function send(command: Command, ...args: unknown[]) {
-  if (typeof window === 'undefined') return;
-  window.snekotq = window.snekotq || [];
-  window.snekot = window.snekot || ((...queued: unknown[]) => (window.snekotq as unknown[][]).push(queued));
-  window.snekot(command, ...args);
-}
 
 export interface EventsProviderProps {
   /** A public key (`pk_…`). Anything in a web page can be read by the people who open it. */

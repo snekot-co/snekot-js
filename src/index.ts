@@ -74,11 +74,8 @@ export interface InsightIncrementOptions {
   icon?: string;
 }
 
-export interface ExperimentOptions {
-  /** The experiment's name. */
-  experiment: string;
-  /** Two to eight variants. The first is the one the others are measured against; keep the order the same everywhere. */
-  variants: readonly [string, string, ...string[]];
+/** Who is asking about an experiment or a flag. */
+export interface AskOptions {
   /** The person, when they are known. */
   user_id?: string;
   /** For someone with no id: their address and user agent, which tie them to their page views and are not stored. */
@@ -86,6 +83,22 @@ export interface ExperimentOptions {
   user_agent?: string;
 }
 
+/** Two to eight variants. The first is the one the others are measured against; keep the order the same everywhere. */
+export type Variants = readonly [string, string, ...string[]];
+
+/** The older way to ask for a variant, all in one object: `experiment({ experiment, variants, user_id })`. */
+export interface ExperimentOptions {
+  /** The experiment's name. */
+  experiment: string;
+  variants: Variants;
+  /** The person, when they are known. */
+  user_id?: string;
+  /** For someone with no id: their address and user agent, which tie them to their page views and are not stored. */
+  ip?: string;
+  user_agent?: string;
+}
+
+/** The older way to ask about a flag, all in one object: `flag({ flag, user_id })`. */
 export interface FlagOptions {
   /** The flag's key. */
   flag: string;
@@ -114,6 +127,13 @@ export function toUnixTimestamp(value: number | Date | undefined): number | unde
   if (value instanceof Date) return Math.floor(value.getTime() / 1000);
   return value > 1e11 ? Math.floor(value / 1000) : value;
 }
+
+/** @internal The one object the server is sent, from either way of calling `experiment`. */
+export const experimentBody = (name: string | ExperimentOptions, variants?: Variants, options?: AskOptions): ExperimentOptions =>
+  typeof name === 'string' ? { ...options, experiment: name, variants: variants as Variants } : name;
+
+/** @internal The one object the server is sent, from either way of calling `flag`. */
+export const flagBody = (key: string | FlagOptions, options?: AskOptions): FlagOptions => (typeof key === 'string' ? { ...options, flag: key } : key);
 
 export const DEFAULT_ENDPOINT = 'https://api.snekot.co';
 
@@ -180,22 +200,31 @@ export class Client {
   }
 
   /**
-   * Which variant of an A/B test a person gets. The same person always gets the same one, and being shown it is
-   * recorded once a visit. With tracking disabled it is the first variant and nothing is sent.
+   * Which variant of an A/B test a person gets: `experiment('pricing-page', ['control', 'annual-first'], { user_id })`.
+   * The same person always gets the same one, and being shown it is recorded once a visit. With tracking disabled
+   * it is the first variant and nothing is sent.
    */
-  async experiment(options: ExperimentOptions): Promise<string> {
-    if (this.disabled) return options.variants[0];
-    const answer = (await this.request('POST', '/v1/experiment', options)) as { variant?: string } | null;
-    return answer?.variant ?? options.variants[0];
+  experiment(name: string, variants: Variants, options?: AskOptions): Promise<string>;
+  /** @deprecated Still works. Write `experiment(name, variants, { user_id })` instead. */
+  experiment(options: ExperimentOptions): Promise<string>;
+  async experiment(name: string | ExperimentOptions, variants?: Variants, options?: AskOptions): Promise<string> {
+    const body = experimentBody(name, variants, options);
+    if (this.disabled) return body.variants[0];
+    const answer = (await this.request('POST', '/v1/experiment', body)) as { variant?: string } | null;
+    return answer?.variant ?? body.variants[0];
   }
 
   /**
-   * Whether a feature flag is on for a person. The same person always gets the same answer while the flag stays as
-   * it is, and a key with no flag is off. With tracking disabled it is off and nothing is sent.
+   * Whether a feature flag is on for a person: `flag('new-checkout', { user_id })`. The same person always gets the
+   * same answer while the flag stays as it is, and a key with no flag is off. With tracking disabled it is off and
+   * nothing is sent.
    */
-  async flag(options: FlagOptions): Promise<boolean> {
+  flag(key: string, options?: AskOptions): Promise<boolean>;
+  /** @deprecated Still works. Write `flag(key, { user_id })` instead. */
+  flag(options: FlagOptions): Promise<boolean>;
+  async flag(key: string | FlagOptions, options?: AskOptions): Promise<boolean> {
     if (this.disabled) return false;
-    const answer = (await this.request('POST', '/v1/flag', options)) as { on?: boolean } | null;
+    const answer = (await this.request('POST', '/v1/flag', flagBody(key, options))) as { on?: boolean } | null;
     return answer?.on === true;
   }
 
